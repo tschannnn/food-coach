@@ -1,0 +1,11 @@
+food-101/
+model/
+.env
+__pycache__/
+*.pyc
+.DS_Store
+*.pth
+*.egg-info/
+.ipynb_checkpoints/
+CLAUDE.md
+projektanforderungen.md

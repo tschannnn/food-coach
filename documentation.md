@@ -1,0 +1,219 @@
+# AI Applications Project Documentation Template
+
+Use this template to document your project concisely and completely.
+Fill in all required fields. Keep answers short and precise.
+
+## Documentation Hint
+
+Important:
+When possible, reference the corresponding code location directly in your description.
+
+### Example: Reference to a notebook section
+Reference to the header `## Data Preprocessing` in the notebook `analysis.ipynb`:
+
+> See *Data Preprocessing* in
+> [`analysis.ipynb`](analysis.ipynb#data-preprocessing)
+
+### Example: Reference to Python code
+
+Reference to a single line in `model.py`, line 42:
+> [`model.py`, line 42](model.py#L42)
+
+Reference to multiple lines in `train.py`, lines 15-38:
+> [`train.py`, lines 15-38](train.py#L15-L38)
+
+## Project Metadata
+
+- Project title: Food Coach -- Meal Recognition and Nutrition Assistant
+- Student: Gian Burkhalter
+- GitHub repository URL: https://github.com/tschannnn/food-coach
+- Deployment URL: https://huggingface.co/spaces/tschannn/food-coach
+- Submission date: 07.06.2026
+
+### Mandatory Setup Checks
+
+- [x] At least 2 blocks selected
+- [x] Multiple and different data sources used
+- [x] Deployment URL provided
+- [x] Required GitHub users added to repository (`jasminh`, `bkuehnis`)
+
+## Selected AI Blocks
+
+- [ ] ML Numeric Data
+- [x] NLP
+- [x] Computer Vision
+
+Primary blocks used for core solution (choose 2):
+- Primary block 1: Computer Vision
+- Primary block 2: NLP
+
+If a third block is selected, it is documented and graded separately as extra work.
+
+---
+
+## 1. Project Foundation (Short)
+
+### 1.1 Problem Definition
+- Problem statement: People who want to eat healthily often have to look up nutritional information manually, which is time-consuming and rarely happens in practice.
+- Goal: An app that automatically recognizes what food is in a photo and can immediately answer questions about its nutritional content.
+- Success criteria: The CV model correctly identifies the dish (>80% Top-1 Accuracy on Food-101); the NLP coach gives meaningful and accurate answers to nutrition questions in German.
+
+### 1.2 Integration Logic
+- How the selected blocks interact: The CV model classifies the uploaded image and returns the dish name. That name is directly embedded into the LLM system prompt, which then acts as a nutrition coach specifically for that dish.
+- Data and output flow between blocks: Image --> EfficientNet-B0 --> class name (e.g. "Pizza") --> system prompt --> GPT-4o-mini --> nutrition answer in German
+
+Pipeline: See *Modell* and *Trainingsfunktionen* in [`train.ipynb`](train.ipynb) for CV, and [`app.py`, lines 55-95](app.py#L55-L95) for the full integration.
+
+---
+
+## 2. Block Documentation
+
+### 2A. ML Numeric Data (If selected)
+
+N/A
+
+### 2B. NLP (If selected)
+
+#### 2B.1 Data Source(s)
+
+| Entry | Source name or link | Type | Size | Role in this block |
+| --- | --- | --- | --- | --- |
+| 1 | User text input (nutrition questions) | Text, interactive | unlimited | Input for the nutrition coach |
+| 2 | GPT-4o-mini (OpenAI API) | LLM | -- | Generates nutrition answers |
+| 3 | Nutritional Values Dataset (nutrition.csv) | CSV, 8,789 entries, 76 columns | ~2 MB | EDA, contextual basis for nutritional content |
+
+EDA key findings (nutrition.csv): nutrient values are stored as strings with units (e.g. "0.26 g"), requiring custom parsing with a regex extraction function. Calorie content varies widely across food categories (range: 0 to ~900 kcal/100g). Macro distributions (fat, protein, carbohydrates) show clear differences between food groups. See [`nutrition_distributions.png`](plots/nutrition_distributions.png).
+
+#### 2B.2 Preprocessing and Prompt Design
+- Text preprocessing: No classical NLP preprocessing. User inputs are passed directly to the API. The dish name from the CV model is cleaned (underscores removed, Title Case applied).
+- Prompt design or retrieval setup: Two system prompt variants were designed and compared. The dish name from the CV model is embedded into both prompts via f-string. See [`app.py`, lines 44-62](app.py#L44-L62).
+
+#### 2B.3 Approach Selection
+- Approach used: Prompt engineering with a closed-source LLM (GPT-4o-mini via OpenAI API). The dish name from the CV block drives the entire conversation context.
+- Alternatives considered: A RAG approach using the nutritional CSV as a knowledge base was considered but rejected -- GPT-4o-mini already has reliable nutritional knowledge for common dishes, and the added complexity was not justified.
+
+#### 2B.4 Comparison and Iterations
+
+| Iteration | Objective | Key changes | Model or prompt setup | Main metric or qualitative check | Change vs previous |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Short, direct answers | Simple system prompt (2 sentences) | GPT-4o-mini, Simple Prompt | Qualitative: answers correct but very brief, no structure | Baseline |
+| 2 | Detailed, structured answers | Detailed prompt with explicit categories (macros, vitamins, tips) | GPT-4o-mini, Detailed Prompt | Qualitative: answers much more informative, well structured | Clearly better for nutrition coaching |
+
+Both prompts are selectable in the app via a radio button. See [`app.py`, lines 44-62](app.py#L44-L62).
+
+#### 2B.5 Evaluation and Error Analysis
+- Evaluation strategy: Qualitative evaluation using test questions about various dishes (pizza, sushi, salad). Both prompt variants were tested with the same questions.
+- Results: The detailed prompt consistently produces better answers with concrete calorie values and macro breakdowns. The simple prompt is faster but more superficial.
+- Error patterns and likely causes: For less common dishes (e.g. Bibimbap, Baklava), the LLM occasionally gives inaccurate calorie values. This is likely due to lower representation of such dishes in training data. Additionally, the model cannot see portion sizes -- all values refer to an estimated standard serving.
+
+#### 2B.6 Integration with Other Block(s)
+- Inputs received from other block(s): Dish name (string) from the CV model, e.g. `"Pizza"` or `"Sushi"`. Embedded directly into the system prompt.
+- Outputs provided to other block(s): Text response displayed in the Gradio chatbot. No output back to the CV model.
+
+---
+
+### 2C. Computer Vision (If selected)
+
+#### 2C.1 Data Source(s)
+
+| Entry | Source name or link | Type | Size | Role in this block |
+| --- | --- | --- | --- | --- |
+| 1 | [Food-101 (Kaggle)](https://www.kaggle.com/datasets/dansbecker/food-101) | Images (JPEG) | 101 classes, 101,000 images (75,750 train, 25,250 test) | Training and evaluation of the classification model |
+| 2 | [Nutritional Values Dataset (Kaggle)](https://www.kaggle.com/datasets/trolukovich/nutritional-values-for-common-foods-and-products) | CSV | 8,789 foods, 76 columns | EDA: nutrient distributions, contextual basis for NLP block |
+
+#### 2C.2 Preprocessing and Augmentation
+- Image preprocessing: All images are resized to 224x224 pixels (ImageNet standard). Normalization with ImageNet mean/std `[0.485, 0.456, 0.406]` / `[0.229, 0.224, 0.225]`. For inference: Resize to 256, then CenterCrop to 224.
+- Augmentation strategy: Training only: `RandomResizedCrop(224)`, `RandomHorizontalFlip()`, `ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2)`. Goal: reduce overfitting and improve robustness to lighting and framing variation. See *Dataset und DataLoader* in [`train.ipynb`](train.ipynb#dataset-und-dataloader). Representative training images: [`data_samples.png`](plots/data_samples.png).
+
+#### 2C.3 Model Selection
+- Vision model(s) used: EfficientNet-B0, pretrained on ImageNet (1.28M images, 1000 classes). The original classification head (1000 outputs) was replaced with a new one with 101 outputs.
+- Why these model(s) were chosen: EfficientNet-B0 offers a good balance between model size (4.1M parameters), inference speed, and accuracy. The small size matters for deployment on a CPU-based HF Space. Compared to ViT (used in the weekly exercises), EfficientNet-B0 is significantly faster at inference.
+
+#### 2C.4 Model Comparison and Iterations
+
+| Iteration | Objective | Key changes | Model(s) used | Main metric | Change vs previous |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Baseline accuracy with frozen backbone | Only the new classification head (129,381 parameters) is trained. LR: 1e-3, 5 epochs, StepLR scheduler. | EfficientNet-B0 (frozen backbone) | Val Top-1: 62.4%, Val Top-5: 85.5% | Baseline |
+| 2 | Improvement through full fine-tuning | All layers unfrozen, LR: 1e-4 (10x smaller), 10 epochs, CosineAnnealingLR. | EfficientNet-B0 (full fine-tuning) | Val Top-1: 86.3%, Val Top-5: 97.2% | +23.9% Top-1, +11.7% Top-5 |
+
+Both phases are documented in [`train.ipynb`](train.ipynb). Phase 1 shows that the pretrained backbone already provides useful features. Phase 2 demonstrates the clear benefit of full fine-tuning. Training curves for both phases: [`training_curves.png`](plots/training_curves.png).
+
+#### 2C.5 Evaluation and Error Analysis
+- Metrics and/or visual checks: Top-1 Accuracy (exact class correct), Top-5 Accuracy (correct class among top 5 predictions). Visual inspection of sample predictions (correct in green, wrong in red). See *Beispielvorhersagen* in [`train.ipynb`](train.ipynb#beispielvorhersagen) and [`sample_predictions.png`](plots/sample_predictions.png).
+- Final results: Top-1 Accuracy: **86.3%**, Top-5 Accuracy: **97.2%** on the official Food-101 test set (25,250 images).
+- Error patterns and limitations: Errors occur mainly for visually similar dishes (e.g. different pasta types, Asian soups). The model only knows the 101 Food-101 classes -- for unknown dishes it still returns a prediction, which can lead to wrong context in the NLP block. Classification is based purely on the image with no metadata like ingredients or portion size.
+
+#### 2C.6 Integration with Other Block(s)
+- Inputs received from other block(s): No input from other blocks. The image comes directly from the user.
+- Outputs provided to other block(s): The class name of the top prediction (string, e.g. `"Apple Pie"`) is embedded into the NLP system prompt. Additionally, Top-5 predictions with confidence scores are shown in the UI. See [`app.py`, lines 98-115](app.py#L98-L115).
+
+---
+
+## 3. Deployment
+
+- Deployment URL: https://huggingface.co/spaces/tschannn/food-coach
+- Main user flow: Upload image --> click "Analysieren" --> Top-5 predictions are shown --> ask questions about the identified dish in the chat --> receive answers in German. The prompt style (Simple / Detailed) can be switched at any time.
+- Screenshot or short demo:
+  - [`screenshots/screenshot1.png`](screenshots/screenshot1.png): Pizza recognized (100% confidence), user asks "Wie viele Kalorien hat eine typische Portion?", detailed nutritional answer with macros visible in chat.
+  - [`screenshots/screenshot2.png`](screenshots/screenshot2.png): Sushi recognized, user asks "Ist Sushi gesund?", coach responds with health assessment and nutritional benefits.
+
+Note on infrastructure: The trained model is hosted at [`tschannn/food101-efficientnet`](https://huggingface.co/tschannn/food101-efficientnet) (Hugging Face Model Hub) and is automatically downloaded when the app starts. Training and inference are therefore clearly separated.
+
+---
+
+## 4. Execution Instructions
+
+- Environment setup:
+```bash
+# Miniforge3 (native arm64) recommended for Apple Silicon
+conda create -n food-coach python=3.12 -y
+conda activate food-coach
+pip install torch torchvision gradio openai python-dotenv huggingface_hub pillow numpy matplotlib pandas
+```
+
+- Data setup:
+```bash
+# Download Food-101 from Kaggle and extract:
+# https://www.kaggle.com/datasets/dansbecker/food-101
+# Expected structure: food-coach/food-101/images/<class>/<image>.jpg
+#                     food-coach/food-101/meta/train.txt, test.txt, classes.txt
+
+# Download Nutritional Values CSV:
+# https://www.kaggle.com/datasets/trolukovich/nutritional-values-for-common-foods-and-products
+# Save as: food-coach/data/nutrition.csv
+
+cp .env.example .env
+# Add OPENAI_API_KEY to .env
+```
+
+- Training command(s):
+```bash
+# Run all cells in train.ipynb in order
+# Phase 1: ~30 min on M1 Pro (MPS)
+# Phase 2: ~60 min on M1 Pro (MPS)
+# Model is saved automatically to model/best_model.pth
+```
+
+- Inference/run command(s):
+```bash
+# Local:
+python app.py
+# --> http://localhost:7860
+
+# Deployed: https://huggingface.co/spaces/tschannn/food-coach
+```
+
+- Reproducibility notes: The official Food-101 train/test split (meta/train.txt, meta/test.txt) is used. Random seeds were not explicitly set, so results may vary slightly. Expected Top-1 Accuracy: 84-87%.
+
+---
+
+## 5. Optional Bonus Evidence
+
+- [ ] Third selected block implemented with strong quality
+- [ ] More than two data sources used with clear added value
+- [ ] A core section is done exceptionally well
+- [ ] Extended evaluation
+- [ ] Ethics, bias, or fairness analysis
+- [ ] Creative or exceptional use case
+
+Evidence for selected bonus items:
