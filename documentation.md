@@ -86,20 +86,21 @@ EDA key findings (nutrition.csv): nutrient values are stored as strings with uni
 
 #### 2B.2 Preprocessing and Prompt Design
 - Text preprocessing: No classical NLP preprocessing. User inputs are passed directly to the API. The dish name from the CV model is cleaned (underscores removed, Title Case applied).
-- Prompt design or retrieval setup: Two system prompt variants were designed and compared. The dish name from the CV model is embedded into both prompts via f-string. See [`app.py`, lines 44-62](app.py#L44-L62).
+- Prompt design or retrieval setup: Two system prompt variants were designed and compared. The dish name from the CV model is embedded into both prompts via f-string. Additionally, at chat time the identified dish is looked up in nutrition.csv: if a match is found, reference values (calories, protein, fat, carbohydrates per 100g) are appended to the system prompt as grounded context. See [`app.py`, lines 95-115](app.py#L95-L115).
 
 #### 2B.3 Approach Selection
-- Approach used: Prompt engineering with a closed-source LLM (GPT-4o-mini via OpenAI API). The dish name from the CV block drives the entire conversation context.
-- Alternatives considered: A RAG approach using the nutritional CSV as a knowledge base was considered but rejected -- GPT-4o-mini already has reliable nutritional knowledge for common dishes, and the added complexity was not justified.
+- Approach used: Prompt engineering combined with lightweight retrieval from a structured nutrition database (nutrition.csv). The CV output determines which dish is looked up; the retrieved values are injected into the system prompt alongside the dish name.
+- Alternatives considered: A full RAG pipeline with vector embeddings was considered but not needed -- a simple string-match lookup on the CSV is sufficient given the structured nature of the data and the small number of food categories.
 
 #### 2B.4 Comparison and Iterations
 
 | Iteration | Objective | Key changes | Model or prompt setup | Main metric or qualitative check | Change vs previous |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Short, direct answers | Simple system prompt (2 sentences) | GPT-4o-mini, Simple Prompt | Qualitative: answers correct but very brief, no structure | Baseline |
-| 2 | Detailed, structured answers | Detailed prompt with explicit categories (macros, vitamins, tips) | GPT-4o-mini, Detailed Prompt | Qualitative: answers much more informative, well structured | Clearly better for nutrition coaching |
+| 1 | Short, direct answers | Simple system prompt (2 sentences), no CSV lookup | GPT-4o-mini, Simple Prompt | Qualitative: answers correct but very brief, no structure | Baseline |
+| 2 | Detailed, structured answers | Detailed prompt with explicit categories (macros, vitamins, tips), no CSV lookup | GPT-4o-mini, Detailed Prompt | Qualitative: answers much more informative, well structured | Clearly better for nutrition coaching |
+| 3 | Grounded answers with real data | CSV lookup added: reference values from nutrition.csv injected into system prompt when a match is found | GPT-4o-mini, Detailed Prompt + CSV context | Qualitative: calorie and macro values more specific and data-grounded | More accurate for matched dishes |
 
-Both prompts are selectable in the app via a radio button. See [`app.py`, lines 44-62](app.py#L44-L62).
+Both prompts are selectable in the app via a radio button. See [`app.py`, lines 60-80](app.py#L60-L80).
 
 #### 2B.5 Evaluation and Error Analysis
 - Evaluation strategy: Qualitative evaluation using test questions about various dishes (pizza, sushi, salad). Both prompt variants were tested with the same questions.

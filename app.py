@@ -1,5 +1,5 @@
 import os
-import json
+import re
 from pathlib import Path
 
 import torch
@@ -7,6 +7,7 @@ import torch.nn.functional as F
 import torchvision.transforms as transforms
 from torchvision.models import efficientnet_b0, EfficientNet_B0_Weights
 from PIL import Image
+import pandas as pd
 import gradio as gr
 from openai import OpenAI
 from huggingface_hub import hf_hub_download
@@ -55,13 +56,57 @@ transform = transforms.Compose([
 client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
 
 # ---------------------------------------------------------------------------
+# Naehrwert-Datenbank laden
+# ---------------------------------------------------------------------------
+
+def _to_num(val):
+    if pd.isna(val):
+        return None
+    m = re.search(r"[\d.]+", str(val))
+    return float(m.group()) if m else None
+
+
+def _load_nutrition_db():
+    csv_path = Path("data/nutrition.csv")
+    if not csv_path.exists():
+        return None
+    df = pd.read_csv(csv_path)
+    df["name_lower"] = df["name"].str.lower()
+    return df
+
+
+_nutrition_db = _load_nutrition_db()
+
+
+def lookup_nutrition(food_name):
+    if _nutrition_db is None:
+        return None
+
+    search_terms = [food_name.lower()] + food_name.lower().split()
+    for term in search_terms:
+        if len(term) < 3:
+            continue
+        matches = _nutrition_db[_nutrition_db["name_lower"].str.contains(term, na=False)]
+        if len(matches) > 0:
+            top = matches.head(3)
+            result = {}
+            for col, label in [("calories", "Kalorien"), ("protein", "Protein"),
+                                ("total_fat", "Fett"), ("carbohydrate", "Kohlenhydrate")]:
+                vals = [v for v in (_to_num(x) for x in top[col]) if v is not None]
+                if vals:
+                    result[label] = round(sum(vals) / len(vals), 1)
+            return result if result else None
+    return None
+
+
+# ---------------------------------------------------------------------------
 # Prompt-Varianten fuer den Vergleich
 # ---------------------------------------------------------------------------
 
 PROMPTS = {
     "Einfach": (
         "Du bist ein Ernaehrungsberater. Das erkannte Gericht ist: {food}. "
-        "Beantworte Fragen zu Naehrwerten und Kalorien auf Deutsch."
+        "Beantworte Fragen zu Naehrwerten und Kalorien auf Deutsch.{nutrition_context}"
     ),
     "Detailliert": (
         "Du bist ein erfahrener Ernaehrungswissenschaftler. Das vom Nutzer hochgeladene Bild "
@@ -72,6 +117,7 @@ PROMPTS = {
         "- Tipps zur gesünderen Zubereitung\n\n"
         "Antworte auf Deutsch, konkret und praxisorientiert. "
         "Wenn du dir bei Mengenangaben nicht sicher bist, nenne typische Durchschnittswerte."
+        "{nutrition_context}"
     ),
 }
 
@@ -111,7 +157,15 @@ def chat(message, history, food_name, prompt_style):
         history.append({"role": "assistant", "content": "Bitte lade zuerst ein Bild hoch, damit ich dir helfen kann."})
         return history, ""
 
-    system_msg = PROMPTS[prompt_style].format(food=food_name)
+    nutrition = lookup_nutrition(food_name)
+    if nutrition:
+        parts = ", ".join(f"{k}: {v} g" if k != "Kalorien" else f"{k}: {v} kcal"
+                          for k, v in nutrition.items())
+        nutrition_context = f"\n\nReferenzwerte aus Naehrwertdatenbank (pro 100g): {parts}."
+    else:
+        nutrition_context = ""
+
+    system_msg = PROMPTS[prompt_style].format(food=food_name, nutrition_context=nutrition_context)
     messages = [{"role": "system", "content": system_msg}]
     for turn in (history or []):
         messages.append({"role": turn["role"], "content": turn["content"]})
