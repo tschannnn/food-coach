@@ -62,7 +62,7 @@ If a third block is selected, it is documented and graded separately as extra wo
 - How the selected blocks interact: The CV model classifies the uploaded image and returns the dish name. That name is directly embedded into the LLM system prompt, which then acts as a nutrition coach specifically for that dish.
 - Data and output flow between blocks: Image --> EfficientNet-B0 --> class name (e.g. "Pizza") --> system prompt --> GPT-4o-mini --> nutrition answer in German
 
-Pipeline: See *Modell* and *Trainingsfunktionen* in [`train.ipynb`](train.ipynb) for CV, and [`app.py`, lines 55-95](app.py#L55-L95) for the full integration.
+Pipeline: See *Modell* and *Trainingsfunktionen* in [`train.ipynb`](train.ipynb) for CV, and [`app.py`, lines 153-185](app.py#L153-L185) for the full integration.
 
 ---
 
@@ -80,13 +80,13 @@ N/A
 | --- | --- | --- | --- | --- |
 | 1 | User text input (nutrition questions) | Text, interactive | unlimited | Input for the nutrition coach |
 | 2 | GPT-4o-mini (OpenAI API) | LLM | -- | Generates nutrition answers |
-| 3 | Nutritional Values Dataset (nutrition.csv) | CSV, 8,789 entries, 76 columns | ~2 MB | EDA, contextual basis for nutritional content |
+| 3 | Nutritional Values Dataset (nutrition.csv) | CSV, 8,789 entries, 76 columns | ~2 MB | EDA (distribution analysis); runtime retrieval: matched nutritional values injected into LLM prompt |
 
 EDA key findings (nutrition.csv): nutrient values are stored as strings with units (e.g. "0.26 g"), requiring custom parsing with a regex extraction function. Calorie content varies widely across food categories (range: 0 to ~900 kcal/100g). Macro distributions (fat, protein, carbohydrates) show clear differences between food groups. See [`nutrition_distributions.png`](plots/nutrition_distributions.png).
 
 #### 2B.2 Preprocessing and Prompt Design
 - Text preprocessing: No classical NLP preprocessing. User inputs are passed directly to the API. The dish name from the CV model is cleaned (underscores removed, Title Case applied).
-- Prompt design or retrieval setup: Two system prompt variants were designed and compared. The dish name from the CV model is embedded into both prompts via f-string. Additionally, at chat time the identified dish is looked up in nutrition.csv: if a match is found, reference values (calories, protein, fat, carbohydrates per 100g) are appended to the system prompt as grounded context. See [`app.py`, lines 95-115](app.py#L95-L115).
+- Prompt design or retrieval setup: Two system prompt variants were designed and compared. The dish name from the CV model is embedded into both prompts via f-string. Additionally, at chat time the identified dish is looked up in nutrition.csv: if a match is found, reference values (calories, protein, fat, carbohydrates per 100g) are appended to the system prompt as grounded context. See [`app.py`, lines 81-103](app.py#L81-L103) for the lookup and [`app.py`, lines 106-127](app.py#L106-L127) for the prompts.
 
 #### 2B.3 Approach Selection
 - Approach used: Prompt engineering combined with lightweight retrieval from a structured nutrition database (nutrition.csv). The CV output determines which dish is looked up; the retrieved values are injected into the system prompt alongside the dish name.
@@ -100,7 +100,7 @@ EDA key findings (nutrition.csv): nutrient values are stored as strings with uni
 | 2 | Detailed, structured answers | Detailed prompt with explicit categories (macros, vitamins, tips), no CSV lookup | GPT-4o-mini, Detailed Prompt | Qualitative: answers much more informative, well structured | Clearly better for nutrition coaching |
 | 3 | Grounded answers with real data | CSV lookup added: reference values from nutrition.csv injected into system prompt when a match is found | GPT-4o-mini, Detailed Prompt + CSV context | Qualitative: calorie and macro values more specific and data-grounded | More accurate for matched dishes |
 
-Both prompts are selectable in the app via a radio button. See [`app.py`, lines 60-80](app.py#L60-L80).
+Both prompts are selectable in the app via a radio button. See [`app.py`, lines 106-127](app.py#L106-L127).
 
 #### 2B.5 Evaluation and Error Analysis
 - Evaluation strategy: Qualitative evaluation using test questions about various dishes (pizza, sushi, salad). Both prompt variants were tested with the same questions.
@@ -146,7 +146,7 @@ Both phases are documented in [`train.ipynb`](train.ipynb). Phase 1 shows that t
 
 #### 2C.6 Integration with Other Block(s)
 - Inputs received from other block(s): No input from other blocks. The image comes directly from the user.
-- Outputs provided to other block(s): The class name of the top prediction (string, e.g. `"Apple Pie"`) is embedded into the NLP system prompt. Additionally, Top-5 predictions with confidence scores are shown in the UI. See [`app.py`, lines 98-115](app.py#L98-L115).
+- Outputs provided to other block(s): The class name of the top prediction (string, e.g. `"Apple Pie"`) is embedded into the NLP system prompt. Additionally, Top-5 predictions with confidence scores are shown in the UI. See [`app.py`, lines 128-151](app.py#L128-L151).
 
 ---
 
