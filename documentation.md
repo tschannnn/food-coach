@@ -63,7 +63,7 @@ Third block: ML Numeric Data (extra)
 - How the selected blocks interact: The CV model classifies the uploaded image and returns the dish name. That name is directly embedded into the LLM system prompt, which then acts as a nutrition coach specifically for that dish.
 - Data and output flow between blocks: Image --> EfficientNet-B0 --> class name (e.g. "Pizza") --> system prompt --> GPT-4o-mini --> nutrition answer in German
 
-Pipeline: See *Modell* and *Trainingsfunktionen* in [`train.ipynb`](train.ipynb) for CV, and [`app.py`, lines 153-185](app.py#L153-L185) for the full integration.
+Pipeline: See *Modell* and *Trainingsfunktionen* in [`train.ipynb`](train.ipynb) for CV, and [`app.py`, lines 176-196](app.py#L176-L196) for the full integration.
 
 ---
 
@@ -89,7 +89,7 @@ Calorie distribution: wide range (0–900+ kcal/100g), median ~100 kcal, mean ~1
 - Rows with missing values in any feature or calorie column removed via `dropna()` (~8,200 rows remain)
 - `StandardScaler` applied to features for Logistic Regression; not needed for Random Forest
 
-See *Parse and clean features* in [`train_nutrition.ipynb`](train_nutrition.ipynb).
+See *Features einlesen und bereinigen* in [`train_nutrition.ipynb`](train_nutrition.ipynb).
 
 #### 2A.4 Model Training and Comparison
 
@@ -103,10 +103,10 @@ Random Forest outperforms Logistic Regression. The high accuracy reflects the st
 #### 2A.5 Evaluation and Error Analysis
 
 - Metrics: accuracy + per-class precision, recall, F1 (`classification_report`)
-- Random Forest test accuracy ~96%, Logistic Regression ~87%
+- Random Forest test accuracy ~97%, Logistic Regression ~87%
 - Feature importance confirms domain knowledge: `total_fat` > `carbohydrate` > `protein` > `sugars` > `fiber`
 - Misclassified samples are almost exclusively near category boundaries; a food at 148 kcal being predicted as "ausgewogen" is the dominant error pattern
-- Error analysis: see *Error analysis* section in [`train_nutrition.ipynb`](train_nutrition.ipynb)
+- Error analysis: see *Fehleranalyse* section in [`train_nutrition.ipynb`](train_nutrition.ipynb)
 
 #### 2A.6 Integration with Other Block(s)
 
@@ -130,7 +130,7 @@ EDA key findings (nutrition.csv): nutrient values are stored as strings with uni
 
 #### 2B.2 Preprocessing and Prompt Design
 - Text preprocessing: No classical NLP preprocessing. User inputs are passed directly to the API. The dish name from the CV model is cleaned (underscores removed, Title Case applied).
-- Prompt design or retrieval setup: Two system prompt variants were designed and compared. The dish name from the CV model is embedded into both prompts via f-string. Additionally, at chat time the identified dish is looked up in nutrition.csv: if a match is found, reference values (calories, protein, fat, carbohydrates per 100g) are appended to the system prompt as grounded context. See [`app.py`, lines 81-103](app.py#L81-L103) for the lookup and [`app.py`, lines 106-127](app.py#L106-L127) for the prompts.
+- Prompt design or retrieval setup: Two system prompt variants were designed and compared. The dish name from the CV model is embedded into both prompts via f-string. Additionally, at chat time the identified dish is looked up in nutrition.csv: if a match is found, reference values (calories, protein, fat, carbohydrates per 100g) are appended to the system prompt as grounded context. See [`app.py`, lines 129-147](app.py#L129-L147) for the lookup and [`app.py`, lines 154-170](app.py#L154-L170) for the prompts.
 
 #### 2B.3 Approach Selection
 - Approach used: Prompt engineering combined with lightweight retrieval from a structured nutrition database (nutrition.csv). The CV output determines which dish is looked up; the retrieved values are injected into the system prompt alongside the dish name.
@@ -144,7 +144,7 @@ EDA key findings (nutrition.csv): nutrient values are stored as strings with uni
 | 2 | Detailed, structured answers | Detailed prompt with explicit categories (macros, vitamins, tips), no CSV lookup | GPT-4o-mini, Detailed Prompt | Qualitative: answers much more informative, well structured | Clearly better for nutrition coaching |
 | 3 | Grounded answers with real data | CSV lookup added: reference values from nutrition.csv injected into system prompt when a match is found | GPT-4o-mini, Detailed Prompt + CSV context | Qualitative: calorie and macro values more specific and data-grounded | More accurate for matched dishes |
 
-Both prompts are selectable in the app via a radio button. See [`app.py`, lines 106-127](app.py#L106-L127).
+Both prompts are selectable in the app via a radio button. See [`app.py`, lines 154-170](app.py#L154-L170).
 
 #### 2B.5 Evaluation and Error Analysis
 - Evaluation strategy: Qualitative evaluation using test questions about various dishes (pizza, sushi, salad). Both prompt variants were tested with the same questions.
@@ -168,7 +168,7 @@ Both prompts are selectable in the app via a radio button. See [`app.py`, lines 
 
 #### 2C.2 Preprocessing and Augmentation
 - Image preprocessing: All images are resized to 224x224 pixels (ImageNet standard). Normalization with ImageNet mean/std `[0.485, 0.456, 0.406]` / `[0.229, 0.224, 0.225]`. For inference: Resize to 256, then CenterCrop to 224.
-- Augmentation strategy: Training only: `RandomResizedCrop(224)`, `RandomHorizontalFlip()`, `ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2)`. Goal: reduce overfitting and improve robustness to lighting and framing variation. See *Dataset und DataLoader* in [`train.ipynb`](train.ipynb#dataset-und-dataloader). Representative training images: [`data_samples.png`](plots/data_samples.png).
+- Augmentation strategy: Training only: `RandomResizedCrop(224)`, `RandomHorizontalFlip()`, `ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2)`. Goal: reduce overfitting and improve robustness to lighting and framing variation. See *Daten laden* in [`train.ipynb`](train.ipynb#daten-laden). Representative training images: [`data_samples.png`](plots/data_samples.png).
 
 #### 2C.3 Model Selection
 - Vision model(s) used: EfficientNet-B0, pretrained on ImageNet (1.28M images, 1000 classes). The original classification head (1000 outputs) was replaced with a new one with 101 outputs.
@@ -190,7 +190,7 @@ Both phases are documented in [`train.ipynb`](train.ipynb). Phase 1 shows that t
 
 #### 2C.6 Integration with Other Block(s)
 - Inputs received from other block(s): No input from other blocks. The image comes directly from the user.
-- Outputs provided to other block(s): The class name of the top prediction (string, e.g. `"Apple Pie"`) is embedded into the NLP system prompt. Additionally, Top-5 predictions with confidence scores are shown in the UI. See [`app.py`, lines 128-151](app.py#L128-L151).
+- Outputs provided to other block(s): The class name of the top prediction (string, e.g. `"Apple Pie"`) is embedded into the NLP system prompt. Additionally, Top-5 predictions with confidence scores are shown in the UI. See [`app.py`, lines 176-196](app.py#L176-L196).
 
 ---
 
