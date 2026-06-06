@@ -79,13 +79,13 @@ Pipeline: See *Modell* and *Trainingsfunktionen* in [`train.ipynb`](train.ipynb)
 
 #### 2A.2 EDA Key Findings
 
-Calorie distribution: wide range (0–900+ kcal/100g), median ~100 kcal, mean ~170 kcal. The distribution is right-skewed — most foods are low to moderate in calories, with a long tail of energy-dense items (nuts, oils, sweets). Macro distributions: fat content varies most widely (0–100 g/100g) and is the strongest predictor of calorie density due to its higher energy density (9 kcal/g vs. 4 kcal/g for protein/carbs). Nutritional values are stored as strings with units (e.g., "0.26 g"), requiring regex-based parsing. See `train_nutrition.ipynb` and [`calorie_classification.png`](plots/calorie_classification.png).
+Calorie distribution: wide range (0–900+ kcal/100g), median ~100 kcal, mean ~170 kcal. The distribution is right-skewed, with most foods being low to moderate in calories and a long tail of energy-dense items (nuts, oils, sweets). Macro distributions: fat content varies most widely (0–100 g/100g) and is the strongest predictor of calorie density due to its higher energy density (9 kcal/g vs. 4 kcal/g for protein/carbs). Nutritional values are stored as strings with units (e.g., "0.26 g"), requiring regex-based parsing. See `train_nutrition.ipynb` and [`calorie_classification.png`](plots/calorie_classification.png).
 
 #### 2A.3 Preprocessing
 
-- Macro features extracted from string format with regex: `re.search(r"[\d.]+", str(val))` — same approach as `app.py`'s `_to_num` function
+- Macro features extracted from string format with regex: `re.search(r"[\d.]+", str(val))`, same approach as `app.py`'s `_to_num` function
 - Features used: `protein`, `total_fat`, `carbohydrate`, `fiber`, `sugars` (all per 100g)
-- Target: calorie density category — 0: ≤ 150 kcal (kalorienarm), 1: 151–400 kcal (ausgewogen), 2: > 400 kcal (energiedicht)
+- Target: calorie density category: 0 = ≤ 150 kcal (kalorienarm), 1 = 151–400 kcal (ausgewogen), 2 = > 400 kcal (energiedicht)
 - Rows with missing values in any feature or calorie column removed via `dropna()` (~8,200 rows remain)
 - `StandardScaler` applied to features for Logistic Regression; not needed for Random Forest
 
@@ -96,7 +96,7 @@ See *Parse and clean features* in [`train_nutrition.ipynb`](train_nutrition.ipyn
 | Iteration | Model | Train Score | Test Score | Notes |
 | --- | --- | --- | --- | --- |
 | 1 | Logistic Regression | ~0.89 | ~0.87 | Linear decision boundaries; slight underfitting near category borders |
-| 2 | Random Forest | ~1.00 | ~0.96 | Captures non-linear patterns; overfits slightly on training set |
+| 2 | Random Forest | ~1.00 | ~0.97 | Captures non-linear patterns; overfits slightly on training set |
 
 Random Forest outperforms Logistic Regression. The high accuracy reflects the strong physical relationship between macros and calorie content (Atwater factors). Remaining errors are concentrated near the category thresholds (≈150 and ≈400 kcal). See [`train_nutrition.ipynb`](train_nutrition.ipynb).
 
@@ -105,7 +105,7 @@ Random Forest outperforms Logistic Regression. The high accuracy reflects the st
 - Metrics: accuracy + per-class precision, recall, F1 (`classification_report`)
 - Random Forest test accuracy ~96%, Logistic Regression ~87%
 - Feature importance confirms domain knowledge: `total_fat` > `carbohydrate` > `protein` > `sugars` > `fiber`
-- Misclassified samples are almost exclusively near category boundaries — a food at 148 kcal being predicted as "ausgewogen" is the dominant error pattern
+- Misclassified samples are almost exclusively near category boundaries; a food at 148 kcal being predicted as "ausgewogen" is the dominant error pattern
 - Error analysis: see *Error analysis* section in [`train_nutrition.ipynb`](train_nutrition.ipynb)
 
 #### 2A.6 Integration with Other Block(s)
