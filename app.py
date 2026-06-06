@@ -1,5 +1,6 @@
 import os
 import re
+import pickle
 from pathlib import Path
 
 import torch
@@ -7,6 +8,7 @@ import torch.nn.functional as F
 import torchvision.transforms as transforms
 from torchvision.models import efficientnet_b0, EfficientNet_B0_Weights
 from PIL import Image
+import numpy as np
 import pandas as pd
 import gradio as gr
 from openai import OpenAI
@@ -78,6 +80,52 @@ def _load_nutrition_db():
 _nutrition_db = _load_nutrition_db()
 
 
+# ---------------------------------------------------------------------------
+# Naehrwert-Klassifikator laden (ML Numeric Data Block)
+# ---------------------------------------------------------------------------
+
+def _load_nutrition_clf():
+    clf_path = Path("model/nutrition_classifier.pkl")
+    if not clf_path.exists():
+        try:
+            clf_path = hf_hub_download(repo_id=HF_REPO, filename="nutrition_classifier.pkl")
+        except Exception:
+            return None
+    with open(clf_path, "rb") as f:
+        return pickle.load(f)
+
+
+_nutrition_clf = _load_nutrition_clf()
+
+CALORIE_LABELS = {
+    0: "Kalorienarm (≤ 150 kcal/100g)",
+    1: "Ausgewogen (151–400 kcal/100g)",
+    2: "Energiedicht (> 400 kcal/100g)",
+}
+_ML_FEATURE_COLS = ["protein", "total_fat", "carbohydrate", "fiber", "sugars"]
+
+
+def classify_calorie_density(food_name):
+    if _nutrition_clf is None or _nutrition_db is None:
+        return None
+
+    search_terms = [food_name.lower()] + food_name.lower().split()
+    for term in search_terms:
+        if len(term) < 3:
+            continue
+        matches = _nutrition_db[_nutrition_db["name_lower"].str.contains(term, na=False)]
+        if len(matches) > 0:
+            top = matches.head(3)
+            feature_vals = []
+            for col in _ML_FEATURE_COLS:
+                vals = [v for v in (_to_num(x) for x in top[col]) if v is not None]
+                feature_vals.append(sum(vals) / len(vals) if vals else 0.0)
+            X = np.array([feature_vals])
+            pred = int(_nutrition_clf.predict(X)[0])
+            return CALORIE_LABELS[pred]
+    return None
+
+
 def lookup_nutrition(food_name):
     if _nutrition_db is None:
         return None
@@ -127,7 +175,7 @@ PROMPTS = {
 
 def predict(image):
     if image is None:
-        return "", {}, "Bitte lade zuerst ein Bild hoch."
+        return "", {}, "Bitte lade zuerst ein Bild hoch.", ""
 
     tensor = transform(image).unsqueeze(0).to(device)
     with torch.no_grad():
@@ -143,7 +191,9 @@ def predict(image):
     confidence = top5_probs[0].item()
     summary = f"{top_class} ({confidence:.0%} Konfidenz)"
 
-    return top_class, results, summary
+    cal_category = classify_calorie_density(top_class) or ""
+
+    return top_class, results, summary, cal_category
 
 
 # ---------------------------------------------------------------------------
@@ -164,6 +214,10 @@ def chat(message, history, food_name, prompt_style):
         nutrition_context = f"\n\nReferenzwerte aus Naehrwertdatenbank (pro 100g): {parts}."
     else:
         nutrition_context = ""
+
+    cal_category = classify_calorie_density(food_name)
+    if cal_category:
+        nutrition_context += f" Kaloriendichte-Einordnung (ML-Modell): {cal_category}."
 
     system_msg = PROMPTS[prompt_style].format(food=food_name, nutrition_context=nutrition_context)
     messages = [{"role": "system", "content": system_msg}]
@@ -206,6 +260,7 @@ with gr.Blocks(title="Mahlzeiten-Scanner") as demo:
 
         with gr.Column(scale=1):
             result_summary = gr.Textbox(label="Erkanntes Gericht", interactive=False)
+            calorie_cat_label = gr.Textbox(label="Kaloriendichte (ML)", interactive=False)
             prompt_radio = gr.Radio(
                 choices=["Einfach", "Detailliert"],
                 value="Detailliert",
@@ -224,7 +279,7 @@ with gr.Blocks(title="Mahlzeiten-Scanner") as demo:
     analyze_btn.click(
         fn=predict,
         inputs=[image_input],
-        outputs=[detected_food, result_label, result_summary],
+        outputs=[detected_food, result_label, result_summary, calorie_cat_label],
     )
 
     send_btn.click(

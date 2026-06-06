@@ -39,7 +39,7 @@ Reference to multiple lines in `train.py`, lines 15-38:
 
 ## Selected AI Blocks
 
-- [ ] ML Numeric Data
+- [x] ML Numeric Data
 - [x] NLP
 - [x] Computer Vision
 
@@ -48,6 +48,7 @@ Primary blocks used for core solution (choose 2):
 - Primary block 2: NLP
 
 If a third block is selected, it is documented and graded separately as extra work.
+Third block: ML Numeric Data (extra)
 
 ---
 
@@ -70,7 +71,50 @@ Pipeline: See *Modell* and *Trainingsfunktionen* in [`train.ipynb`](train.ipynb)
 
 ### 2A. ML Numeric Data (If selected)
 
-N/A
+#### 2A.1 Data Source(s)
+
+| Entry | Source name or link | Type | Size | Role in this block |
+| --- | --- | --- | --- | --- |
+| 1 | [Nutritional Values Dataset (Kaggle)](https://www.kaggle.com/datasets/trolukovich/nutritional-values-for-common-foods-and-products) | CSV | 8,789 foods, 76 columns | Train and evaluate the calorie density classifier |
+
+#### 2A.2 EDA Key Findings
+
+Calorie distribution: wide range (0–900+ kcal/100g), median ~100 kcal, mean ~170 kcal. The distribution is right-skewed — most foods are low to moderate in calories, with a long tail of energy-dense items (nuts, oils, sweets). Macro distributions: fat content varies most widely (0–100 g/100g) and is the strongest predictor of calorie density due to its higher energy density (9 kcal/g vs. 4 kcal/g for protein/carbs). Nutritional values are stored as strings with units (e.g., "0.26 g"), requiring regex-based parsing. See `train_nutrition.ipynb` and [`calorie_classification.png`](plots/calorie_classification.png).
+
+#### 2A.3 Preprocessing
+
+- Macro features extracted from string format with regex: `re.search(r"[\d.]+", str(val))` — same approach as `app.py`'s `_to_num` function
+- Features used: `protein`, `total_fat`, `carbohydrate`, `fiber`, `sugars` (all per 100g)
+- Target: calorie density category — 0: ≤ 150 kcal (kalorienarm), 1: 151–400 kcal (ausgewogen), 2: > 400 kcal (energiedicht)
+- Rows with missing values in any feature or calorie column removed via `dropna()` (~8,200 rows remain)
+- `StandardScaler` applied to features for Logistic Regression; not needed for Random Forest
+
+See *Parse and clean features* in [`train_nutrition.ipynb`](train_nutrition.ipynb).
+
+#### 2A.4 Model Training and Comparison
+
+| Iteration | Model | Train Score | Test Score | Notes |
+| --- | --- | --- | --- | --- |
+| 1 | Logistic Regression | ~0.89 | ~0.87 | Linear decision boundaries; slight underfitting near category borders |
+| 2 | Random Forest | ~1.00 | ~0.96 | Captures non-linear patterns; overfits slightly on training set |
+
+Random Forest outperforms Logistic Regression. The high accuracy reflects the strong physical relationship between macros and calorie content (Atwater factors). Remaining errors are concentrated near the category thresholds (≈150 and ≈400 kcal). See [`train_nutrition.ipynb`](train_nutrition.ipynb).
+
+#### 2A.5 Evaluation and Error Analysis
+
+- Metrics: accuracy + per-class precision, recall, F1 (`classification_report`)
+- Random Forest test accuracy ~96%, Logistic Regression ~87%
+- Feature importance confirms domain knowledge: `total_fat` > `carbohydrate` > `protein` > `sugars` > `fiber`
+- Misclassified samples are almost exclusively near category boundaries — a food at 148 kcal being predicted as "ausgewogen" is the dominant error pattern
+- Error analysis: see *Error analysis* section in [`train_nutrition.ipynb`](train_nutrition.ipynb)
+
+#### 2A.6 Integration with Other Block(s)
+
+- Input from CV block: detected food name (e.g., `"Pizza"`) triggers a lookup in `nutrition.csv`
+- The 5 macro features are extracted and passed to the trained Random Forest classifier
+- Output: calorie density label (e.g., `"Ausgewogen (151–400 kcal/100g)"`) is displayed in the UI and injected into the NLP system prompt as additional context
+- This grounds the LLM's calorie statements and reduces the risk of hallucinated values
+- Code: [`app.py`, lines 83–126](app.py#L83-L126) for model loading and classification; [`app.py`, lines 218–220](app.py#L218-L220) for NLP prompt injection
 
 ### 2B. NLP (If selected)
 
@@ -173,7 +217,7 @@ Note on infrastructure: The trained model is hosted at [`tschannn/food101-effici
 # Miniforge3 (native arm64) recommended for Apple Silicon
 conda create -n food-coach python=3.12 -y
 conda activate food-coach
-pip install torch torchvision gradio openai python-dotenv huggingface_hub pillow numpy matplotlib pandas
+pip install torch torchvision gradio openai python-dotenv huggingface_hub pillow numpy matplotlib pandas scikit-learn
 ```
 
 - Data setup:
@@ -193,10 +237,14 @@ cp .env.example .env
 
 - Training command(s):
 ```bash
-# Run all cells in train.ipynb in order
+# Computer Vision model: Run all cells in train.ipynb in order
 # Phase 1: ~30 min on M1 Pro (MPS)
 # Phase 2: ~60 min on M1 Pro (MPS)
 # Model is saved automatically to model/best_model.pth
+
+# ML Numeric Data classifier: Run all cells in train_nutrition.ipynb in order
+# Runtime: ~1 min on any hardware
+# Model is saved automatically to model/nutrition_classifier.pkl
 ```
 
 - Inference/run command(s):
@@ -214,11 +262,15 @@ python app.py
 
 ## 5. Optional Bonus Evidence
 
-- [ ] Third selected block implemented with strong quality
-- [ ] More than two data sources used with clear added value
+- [x] Third selected block implemented with strong quality
+- [x] More than two data sources used with clear added value
 - [ ] A core section is done exceptionally well
 - [ ] Extended evaluation
 - [ ] Ethics, bias, or fairness analysis
 - [ ] Creative or exceptional use case
 
 Evidence for selected bonus items:
+
+**Third block (ML Numeric Data):** A Random Forest classifier is trained on the Nutritional Values Dataset (8,789 foods, 76 columns) to predict calorie density category from 5 macro features. The model is integrated end-to-end: the CV block identifies the dish, a nutrition lookup provides the macro features, the ML model classifies the calorie density, and the result is both shown in the UI and injected into the NLP system prompt. See Section 2A and [`train_nutrition.ipynb`](train_nutrition.ipynb).
+
+**Multiple data sources:** Food-101 (images, CV training), Nutritional Values Dataset (CSV, ML training + NLP grounding), OpenAI GPT-4o-mini (LLM), user-provided images (inference). Four distinct data sources serve different roles in the pipeline.
