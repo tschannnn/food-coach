@@ -200,10 +200,10 @@ Both phases are documented in [`train.ipynb`](train.ipynb). Phase 1 shows that t
 - Main user flow: Upload image --> click "Analysieren" --> Top-5 predictions are shown --> ask questions about the identified dish in the chat --> receive answers in German. The prompt style (Simple / Detailed) can be switched at any time.
 - Screenshot or short demo:
 
-  Pizza recognized (100% confidence), user asks "Wie viele Kalorien hat eine typische Portion?":
+  Pizza recognized (100% confidence), calorie density classified as "Ausgewogen (151–400 kcal/100g)":
   ![screenshot1](screenshots/screenshot1.png)
 
-  Sushi recognized, user asks "Ist Sushi gesund?":
+  Pizza recognized, user asks a nutrition question, LLM responds with grounded answer:
   ![screenshot2](screenshots/screenshot2.png)
 
 Note on infrastructure: The trained model is hosted at [`tschannn/food101-efficientnet`](https://huggingface.co/tschannn/food101-efficientnet) (Hugging Face Model Hub) and is automatically downloaded when the app starts. Training and inference are therefore clearly separated.
